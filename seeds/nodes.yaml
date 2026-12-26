@@ -29,7 +29,7 @@
 - id: opt-borrow-mutable
   type: option
   title: Take &mut T (exclusive borrow)
-  body: "Use when the callee mutates in place. Only one &mut or & may exist at a time — this is what causes E0502/E0499 conflicts."
+  body: "Use when the callee mutates in place. Only one &mut or & may exist at a time - this is what causes E0502/E0499 conflicts."
   confidence: 0.5
   tags: [ownership]
   edges:
@@ -93,7 +93,7 @@
 - id: dec-async-blocking
   type: decision
   title: Blocking work inside async fn
-  body: "Never call blocking I/O (std::fs, blocking reqwest, sleep) inside an async context without spawn_blocking or an async alternative — it stalls the runtime worker thread."
+  body: "Never call blocking I/O (std::fs, blocking reqwest, sleep) inside an async context without spawn_blocking or an async alternative - it stalls the runtime worker thread."
   confidence: 0.5
   tags: [async, concurrency]
   edges:
