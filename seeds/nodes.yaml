@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+# SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+# SPDX-FileCopyrightText: Copyright Contributors to the LLM8:KB
+# SPDX-License-Identifier: Apache-2.0
+
+# Seed knowledge graph: Rust ownership/borrowing/error decisions.
+# Loaded via: kb load seeds/nodes.yaml
+
+- id: dec-ownership-passing
+  type: decision
+  title: How to pass a value into a function
+  body: "Decide ownership transfer at every function boundary: take &T (shared read), &mut T (exclusive mutate), or T (take ownership). Ask: who owns the value after the call? Does the caller still need it?"
+  confidence: 0.5
+  tags: [ownership, borrowing, api-design]
+  edges:
+    - { to: opt-borrow-immutable, kind: has_option }
+    - { to: opt-borrow-mutable, kind: has_option }
+    - { to: opt-take-ownership, kind: has_option }
+
+- id: opt-borrow-immutable
+  type: option
+  title: Take &T (shared borrow)
+  body: "Use when the callee only reads and the caller keeps using the value after. Cheapest, most flexible for callers."
+  confidence: 0.5
+  tags: [ownership]
+  edges:
+    - { to: pit-e0502-borrow-conflict, kind: guards }
+
+- id: opt-borrow-mutable
+  type: option
+  title: Take &mut T (exclusive borrow)
+  body: "Use when the callee mutates in place. Only one &mut or & may exist at a time — this is what causes E0502/E0499 conflicts."
+  confidence: 0.5
+  tags: [ownership]
+  edges:
+    - { to: pit-e0502-borrow-conflict, kind: guards }
+
+- id: opt-take-ownership
+  type: option
+  title: Take T (move ownership)
+  body: "Use when the callee consumes the value (stores it, transforms it, or the caller won't use it again). Avoids clones at the cost of caller flexibility."
+  confidence: 0.5
+  tags: [ownership]
+
+- id: pit-e0502-borrow-conflict
+  type: pitfall
+  title: E0502 cannot borrow as mutable because also borrowed as shared
+  body: "Cause: a &mut borrow conflicts with an outstanding & borrow (often a shared read inside the same scope, e.g. printing while mutating, or iterating while pushing). Fix: end the shared borrow before the mutable one (scope it), clone defensively only when cheap, or restructure to avoid holding both."
+  confidence: 0.5
+  tags: [ownership, errors]
+  edges:
+    - { to: opt-borrow-immutable, kind: requires }
+
+- id: pit-e0382-move
+  type: pitfall
+  title: E0382 borrow of moved value
+  body: "Cause: a value was moved (passed by value, returned) and then used again. Fix options: pass by reference instead of value at the first use site, clone before moving if the value is cheap/needed twice, or return the value instead of dropping it."
+  confidence: 0.5
+  tags: [ownership, errors]
+
+- id: dec-error-handling
+  type: decision
+  title: Error strategy for a crate
+  body: "Library crate: define a typed error enum (thiserror) so callers can match. Binary/application: anyhow for context-rich ad-hoc errors. Never unwrap/expect in library code paths reachable from callers."
+  confidence: 0.5
+  tags: [errors, project]
+  edges:
+    - { to: opt-thiserror-lib, kind: has_option }
+    - { to: opt-anyhow-app, kind: has_option }
+    - { to: pit-unwrap-in-lib, kind: guards }
+
+- id: opt-thiserror-lib
+  type: option
+  title: thiserror typed error enum
+  body: "For libraries: #[derive(thiserror::Error)] enum with From<> impls for source errors. Callers can match on variants."
+  confidence: 0.5
+  tags: [errors]
+
+- id: opt-anyhow-app
+  type: option
+  title: anyhow for applications
+  body: "For binaries: anyhow::Result with .context() chains. Do not expose anyhow types in public API of a library."
+  confidence: 0.5
+  tags: [errors]
+
+- id: pit-unwrap-in-lib
+  type: pitfall
+  title: unwrap()/expect() in library code
+  body: "Panics escape into caller frames and defeat error handling. Reserve unwrap for genuinely unreachable states, document why, or use expect with a message stating the invariant."
+  confidence: 0.5
+  tags: [errors]
+
+- id: dec-async-blocking
+  type: decision
+  title: Blocking work inside async fn
+  body: "Never call blocking I/O (std::fs, blocking reqwest, sleep) inside an async context without spawn_blocking or an async alternative — it stalls the runtime worker thread."
+  confidence: 0.5
+  tags: [async, concurrency]
+  edges:
+    - { to: pit-blocking-in-async, kind: guards }
+
+- id: pit-blocking-in-async
+  type: pitfall
+  title: Blocking call stalls the async runtime
+  body: "A blocking call on a runtime thread prevents other tasks from making progress on that worker. Fix: tokio::task::spawn_blocking for CPU/blocking IO, or use async-native crates (tokio::fs, reqwest async)."
+  confidence: 0.5
+  tags: [async]
